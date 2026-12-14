@@ -1,42 +1,48 @@
-# Hola Mundo – Práctica DevOps
+# Hola Mundo – Práctica DevOps CI/CD
 
-App web "Hola Mundo" en ASP.NET Core (.NET 10), empaquetada con Docker y publicada en Docker Hub.
+App web "Hola Mundo" en ASP.NET Core (.NET 10) con pruebas unitarias, empaquetada con Docker, publicada en Docker Hub y desplegada en Render mediante GitHub Actions.
 
-## 1. Ejecutar local (sin Docker)
+- **Imagen en Docker Hub:** https://hub.docker.com/r/mariomahir/holamundo-devops
+- **App en producción (Render):** https://holamundo-devops-latest-n4g3.onrender.com/
+
+## Estructura
 ```
-dotnet run
+src/HolaMundo/            App web (Program.cs, Saludo.cs)
+tests/HolaMundo.Tests/    Pruebas unitarias (xUnit)
+Dockerfile                Imagen multi-etapa (SDK para compilar, runtime para ejecutar)
+.github/workflows/        Pipeline CI/CD
 ```
 
-## 2. Construir la imagen
+## Ejecutar local
 ```
-docker build -t holamundo-devops:1.0 .
+dotnet run --project src/HolaMundo
 ```
 
-## 3. Ejecutar el contenedor
+## Pruebas unitarias
 ```
-docker run -d --name holamundo -p 8080:8080 holamundo-devops:1.0
+dotnet test
+```
+- `SaludoTests`: mensaje, versión por defecto y escape de HTML.
+- `EndpointTests`: levanta la app en memoria y comprueba `/` y `/health`.
+
+## Docker
+```
+docker build -t holamundo-devops .
+docker run -d -p 8080:8080 holamundo-devops
 ```
 Abrir http://localhost:8080 (salud: http://localhost:8080/health)
 
-## 4. Subir a Docker Hub
-```
-docker login
-docker tag holamundo-devops:1.0 mariomahir/holamundo-devops:1.0
-docker tag holamundo-devops:1.0 mariomahir/holamundo-devops:latest
-docker push mariomahir/holamundo-devops:1.0
-docker push mariomahir/holamundo-devops:latest
-```
-
-## 5. Descargar y ejecutar desde Docker Hub (cualquier máquina)
+Desde Docker Hub:
 ```
 docker run -d -p 8080:8080 mariomahir/holamundo-devops:latest
 ```
 
-## 6. CI/CD con GitHub Actions
-El workflow `.github/workflows/ci-cd.yml` se ejecuta con cada push a `main`:
+## CI/CD con GitHub Actions
+El workflow `.github/workflows/ci-cd.yml` se ejecuta con cada push a `main` y tiene tres trabajos encadenados (si uno falla, los siguientes no se ejecutan):
 
-1. **build-and-push**: construye la imagen y la sube a Docker Hub con las etiquetas `latest` y el SHA del commit.
-2. **deploy**: llama a la API de Render para desplegar esa imagen exacta (por digest) en producción y espera a que quede en vivo.
+1. **test**: instala .NET, instala dependencias (`dotnet restore`), compila y ejecuta las pruebas unitarias.
+2. **build-and-push**: construye la imagen y la sube a Docker Hub con las etiquetas `latest` y el SHA del commit.
+3. **deploy**: llama a la API de Render para desplegar esa imagen exacta (por digest) en producción y espera a que quede en vivo.
 
 Secretos necesarios en el repositorio (Settings → Secrets and variables → Actions):
 
